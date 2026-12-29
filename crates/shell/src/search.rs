@@ -159,7 +159,15 @@ pub fn results(st: &State, query: &str) -> Vec<Hit> {
         v.push(hit(&format!("{} {}", tr("Timer"), smooth_core::i18n::exact(s)), "", IconRef::Glyph(g::TIMER), tr("Command"), Act::Timer(s), 990));
     }
     if let Some((name, url)) = search::shortcut(q) {
-        v.push(hit(&format!("{}: {}", name, words[1..].join(" ")), "", IconRef::Glyph(g::GLOBE), tr("Web"), Act::Url(url), 950));
+        let said = words[1..].join(" ");
+        let title = format!("{name}: {said}");
+        if name == "YouTube" {
+            let mut h = hit(&title, "", IconRef::Glyph(g::PLAY), tr("Web"), Act::Tube(said), 950);
+            h.more = vec![(g::GLOBE, tr("Open in the browser"), Act::Url(url))];
+            v.push(h);
+        } else {
+            v.push(hit(&title, "", IconRef::Glyph(g::GLOBE), tr("Web"), Act::Url(url), 950));
+        }
     }
     let other = search::other_layout(q);
     // Typed in the other layout by mistake. What was typed right comes first.
@@ -174,7 +182,7 @@ pub fn results(st: &State, query: &str) -> Vec<Hit> {
             v.push(app_hit(st, a, s + known + habit(&a.id)));
         }
     }
-    let commands: [(&'static str, char, Act); 18] = [
+    let commands: [(&'static str, char, Act); 19] = [
         ("Settings", g::SETTINGS, Act::Open(What::Settings(Page::General))),
         ("Lock", g::LOCK, Act::Session(Session::Lock)),
         ("Sleep", g::MOON, Act::Session(Session::Sleep)),
@@ -191,6 +199,7 @@ pub fn results(st: &State, query: &str) -> Vec<Hit> {
         ("Task Manager", g::SPEED, Act::Url(smooth_platform::util::system("taskmgr.exe"))),
         ("Run", g::WINDOW, Act::RunDialog),
         ("Show desktop", g::HIDE, Act::ShowDesktop),
+        ("YouTube", g::PLAY, Act::Tube(String::new())),
         ("Calendar", g::CALENDAR, Act::Open(What::Calendar)),
         ("Weather", g::SUN, Act::Open(What::Weather)),
     ];

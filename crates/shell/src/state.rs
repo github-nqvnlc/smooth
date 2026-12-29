@@ -273,6 +273,8 @@ pub enum Act {
     EndProgram(os::stats::Process),
     Window(isize),
     ShowDesktop,
+    /// The small YouTube window with what was looked for. Nothing shows it, or puts it away.
+    Tube(String),
     /// Go to that virtual desktop, or look at the windows of all of them when it is on show already.
     Desktop(usize),
     NewDesktop,

@@ -39,6 +39,7 @@ pub mod store;
 pub mod tasks;
 pub mod toast;
 pub mod tray_menu;
+pub mod tube;
 pub mod usage;
 pub mod wheel;
 

@@ -18,6 +18,7 @@ mod start;
 mod state;
 mod surface;
 mod take;
+mod tube;
 mod ui;
 mod uia;
 mod update;
@@ -32,6 +33,7 @@ use windows::Win32::UI::HiDpi::*;
 const HELP: &str = "smooth [option]
   (nothing)     start, or open the settings of the running copy
   --try         start beside the Windows taskbar: nothing is hidden, no keys are taken
+  --youtube [words]  a small window with YouTube that stays on top
   --quit        end the running copy
   --restore     bring the Windows taskbar back
   --install     copy to your programs, with a shortcut
@@ -75,6 +77,7 @@ fn main() {
                 guard::ended(pid, Duration::from_secs(10));
             }
         }
+        "--youtube" => end(tube::run(&args[1..].join(" "))),
         "--install" => end(install::install()),
         "--uninstall" => end(install::uninstall()),
         "--claude-statusline" => install::claude_line(),

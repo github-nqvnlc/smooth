@@ -147,6 +147,10 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
             st.cfg.bar.start_button = StartButton::Squares;
             return Some(vec![]);
         }
+        "bar-youtube" => {
+            st.cfg.bar.put(Island::Youtube, Some(smooth_core::config::Zone::Middle));
+            return Some(vec![]);
+        }
         "bar-no-start" => {
             st.cfg.bar.start_button = StartButton::Hidden;
             return Some(vec![]);

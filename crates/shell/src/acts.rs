@@ -278,6 +278,11 @@ impl App {
                 wins::activate(h);
             }
             Act::ShowDesktop => self.show_desktop(),
+            Act::Tube(what) => {
+                self.expect();
+                self.close(false);
+                util::thread("youtube", move || crate::tube::ask(&what));
+            }
             Act::Desktop(n) if n == self.st.desks.shown => self.at_desks(desks::task_view),
             Act::Desktop(n) => self.next_desk(n as isize - self.st.desks.shown as isize),
             Act::NewDesktop => self.at_desks(desks::add),
