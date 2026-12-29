@@ -4,6 +4,7 @@
 //! exists the taskbar is ours to restore: on exit, by the guard process, or on the next start.
 use crate::util::data_dir;
 use smooth_core::config::Edge;
+use smooth_core::layout::Sides;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
 use std::sync::mpsc::{channel, RecvTimeoutError, Sender};
@@ -372,6 +373,36 @@ pub fn work_area(monitor: isize) -> Option<(i32, i32, i32, i32)> {
         let r = info.rcWork;
         (r.left, r.top, r.right, r.bottom)
     })
+}
+
+/// The room for windows on every screen.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Rooms(Vec<(isize, Sides)>);
+impl Rooms {
+    pub fn now() -> Rooms {
+        Rooms(crate::util::monitors().iter().filter_map(|m| work_area(m.id).map(|(l, t, r, b)| (m.id, [l, t, r, b]))).collect())
+    }
+    /// Take what is maximised along to the room there is now.
+    pub fn follow(&mut self) {
+        let old = std::mem::replace(self, Rooms::now());
+        let was = |m: isize| old.0.iter().find(|x| x.0 == m);
+        crate::wins::follow(&self.0.iter().filter_map(|(m, new)| Some((*m, was(*m)?.1, *new))).collect::<Vec<_>>());
+    }
+    /// The same at the end, when nobody is there any more to tell when the room has changed.
+    pub fn follow_soon(mut self) {
+        let since = Instant::now();
+        while Rooms::now() == self {
+            if since.elapsed() > Duration::from_millis(600) {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        // One screen after the other gets its room back.
+        for _ in 0..3 {
+            self.follow();
+            std::thread::sleep(Duration::from_millis(60));
+        }
+    }
 }
 
 /// Reserves a strip along the screen edge, so maximised windows do not go under the bar.

@@ -198,6 +198,13 @@ without one the names decide. It is read when the quick settings open. While the
 goes, and the levels are read then and every ten minutes. Without the rings nothing listens. What makers send in their own way, mostly
 to a receiver in a USB port, is not known to Windows and not shown.
 
+## Sticks and disks
+
+`platform/drives.rs` lists what can be pulled out: what Windows calls removable and has a medium in it, and fixed disks on USB or FireWire, but never the
+one Windows runs from. It is read when a letter comes or goes and when the quick settings open; no rights are needed. Ejecting asks the device
+manager of Windows for the whole device with all its letters. A card in a reader is locked and dismounted instead, or the reader would be gone with it.
+Windows refuses while a file is open, and the pill passes that on.
+
 ## Music in the pill
 
 Pointing at the music brings its keys, 140 ms later, so that a pointer passing by changes nothing. The pill keeps the width it had (`state::Keys`)
@@ -222,6 +229,11 @@ of its own, so that the file can have a name that says something wherever it is 
 picture, so the same one is never there twice. There is room for 60 pictures and 150 other things, or for fewer or more if somebody wants that; what
 is kept for good does not count. What is to be forgotten after some days goes with the minute of the clock, so nothing runs for it.
 
+The list and its pictures are sealed with the key Windows keeps for the user (`platform/vault.rs`), so another account, or a disk in another
+computer, shows nothing. It does not help against programs of the same user. What older versions wrote is read as it is. A picture that another
+program is to see, because it is dragged out, opened, drawn on or shown in its folder, becomes an ordinary file before that and stays one: nobody
+knows how long the other program comes back to it. A list that cannot be opened is put aside as `stash.bad`.
+
 Text that looks like an access key, a token or a private key is not remembered (`core/secrets.rs`). The patterns are few and strict: a commit, an address
 or a page about passwords has to stay. The text in a picture is read by Windows on this computer (`platform/ocr.rs`), and QR codes are made by
 `core/qr.rs`, at the lowest level of correction and up to 858 bytes: more would be too fine for the camera of a phone.
@@ -229,6 +241,10 @@ or a page about passwords has to stay. The text in a picture is read by Windows 
 Pasting is a short wait rather than an action. The thing goes on the clipboard, the window from before gets the keyboard back, and Ctrl+V is only
 pressed once that window has had it for a moment and *every key is up*. An Enter still held down would repeat in the other window, and in a chat that
 sends the message. If the window does not come, or runs as administrator, it stays with copying, and the pill says so.
+
+A browser drags a picture as names and contents of files that do not exist yet, next to its address as text; mail programs do the same with
+attachments. Whatever has the name of a picture is read when it is let go (`shell/drop.rs`), up to 64 MB, because the other program takes it back right after.
+It then is a picture like one that was copied. If it cannot be read, its address is kept.
 
 A picture counts as a screenshot if it comes from a program that takes them, or right after the keys for one. It then flies from
 the pointer to its place in the pill. While the editor of the Snipping Tool is in front, each stroke copies the picture again;
@@ -266,6 +282,11 @@ The bar reserves its strip as an ordinary app bar, so maximised windows end abov
 edge, which one can choose; the windows hear of a new one only when the slider is at rest. A bar that hides by itself reserves nothing.
 Explorer does not always say so when it drops the strip, so the look every two seconds (see *Hiding*) compares the work area too, and asks for
 a new strip up to five times in a row.
+
+Windows takes what is maximised along to the new room, but not every time: we have seen it leave all of them where they were, with a gap at the
+edge or under the bar. So once the room has changed, on the way out, too, and by the guard after a crash, whatever has not followed is moved by
+as much as each side of the room has (`layout::follow_room`). Only a window that filled the old room exactly is touched, and none that is full
+screen.
 
 A bar can lie on one strip of glass from side to side, always or while a window fills the screen. The strip is exactly as high as what is
 reserved, so no line of the desktop shows between it and a maximised window. The islands on it give up glass, shadow and rim of their own
@@ -307,6 +328,8 @@ reaches it), whether the pointer called it back, whether something of it is open
 - The input window keeps a thread of two pixels along the edge. Touching it lights up the place at once, and 30 ms later the bar comes out
   from there. It leaves once the pointer is 80 units away. At the top and at the right, the thread leaves out the corner with the buttons of a
   window.
+- If it is told to, it also comes out while a program wants the user (`State::alerts`, the same that turns the line amber), and stays until that is over.
+  Not over something that is full screen, and not while nothing is to disturb.
 - What is full screen has the edge to itself, without the thread. A video has buttons down there, and in many games the pointer wanders about
   unseen while the mouse turns the view. On the screens a game leaves free the bar still takes clicks.
 - In Xbox mode every screen counts as covered by a game, and the bar reserves no space. Windows says when that mode begins and ends.
@@ -346,6 +369,29 @@ these words and turned into `x` and `y` at the end, so there is one bar and not 
   while the pointer is on it. Where a panel is open, the short form has to do.
 - The column cannot grow into a panel, so all panels open beside it. They unfold from their island and go back into it.
 
+## From right to left
+
+A language that is read from right to left (`@direction = rtl`) turns the whole layout around, and there is no switch for it. The views know
+nothing of this. They count from the left as ever, and two places mirror what they do:
+
+- The painter mirrors the place of everything it draws (`Painter::at`), and gives each text its direction: one with Arabic or Hebrew letters is
+  read from right to left, any other from left to right, and names inside of it are the work of DirectWrite.
+- `Ui::done` mirrors the record of the view once: what can be clicked, dragged, scrolled and typed into. From there on, everything is where it is
+  seen, for the pointer, the focus, the animations and the readers of the screen.
+
+What belongs to the layout goes with it: sliders fill up from the right, the scroll mark is on the left, a curve has its newest value on the
+left, menus open to the left of the pointer, and the arrows that point back and on are changed for each other. What means the same everywhere stays:
+pictures, rings, clock times, QR codes, the digits of a code, the keys of a player and how far a song is. A view keeps such a thing with `Ui::fixed`.
+
+- The lying bar is mirrored like the taskbar of Windows: the first group begins at the right edge, the clock is at the left. The order that is kept is
+  the same, so another language changes nothing in the settings, only the first group is called the right one there. `layout::mirrored` says so to the
+  few places that think along the bar. An upright bar stays at the edge where the user has put it, and only what is in it is mirrored.
+- The arrow keys follow the text in a field, by its first letter, and the layout in a row. Win and an arrow, and going to the neighbour above or
+  beside, mean the side of the screen.
+- Digits are the ones of the region (`util::zero_digit`) as long as it speaks the language of the interface, or else those of the file (`@digits`). The
+  painter puts them in when it draws, next to Arabic letters or alone, so everything behind it counts with `0` to `9`. What was typed or copied keeps
+  its own.
+
 ## Moving windows
 
 Pointing at a preview can show the window whole, if that is switched on. Windows has no public call for it, only `dwmapi` number 113
@@ -378,6 +424,12 @@ The parser accepts any bytes without panicking.
 What was running before Smooth has sent its icon to Explorer already. Smooth asks for it as Explorer does after a restart, with `TaskbarCreated`: everybody
 at the start, then those without an icon after 3, 12 and 40 seconds, again whenever Explorer's window was in front of ours for a moment, and when somebody opens the
 panel with the icons. No window is asked more than eight times, so all of this comes to an end. A change to an icon we never heard of, which Explorer accepts, brings the icon too if it says enough.
+
+Some messengers let their icon blink when somebody writes, and do nothing else. No message says so, but the picture is blank every other
+time. Twice within 2.5 seconds is blinking (`core/blink.rs`): the app turns amber on the bar like one whose window flashes, and the pill names it if it does so for windows.
+If the app has no window, a click on either is passed on to that icon, because starting some of these programs again gives a second one. When nothing
+has come of it after a second, it is started after all. In general a click on an icon in the notification area may just as well open a menu, so for an app that
+does not blink this is a line in its menu, off at first.
 
 Menus of Windows stay on top by themselves, but what a program draws instead often does not. While such a window of a tray icon is in front, ours on
 that screen go right below it. A window the taskbar would show does not have that effect, or the bar would be gone for as long as it is in front.
@@ -413,7 +465,8 @@ themselves, such as `node_modules`, are left out.
   keeps its own file encrypted, and we leave it alone.
 - The folders of its menu are the folders the shortcuts are in (`apps::sort_into_folders`).
 - What an app offers in its menu is in a file named after its id (`platform/jumps.rs`). Microsoft does not document what it looks like. So it is read only when
-  that menu opens, and the first thing in it that is not a shortcut ends the reading.
+  that menu opens, and the first thing in it that is not a shortcut ends the reading. Many apps list no files there and leave them to Windows; those come from
+  `IApplicationDocumentLists`, which is documented, and only the ones on a disk of this computer that are still there.
 
 ## Limits and faces
 
@@ -469,6 +522,18 @@ take the picture through it. Those that take it from the graphics card go unnoti
 All banners of Windows share one window. To hide them, it is moved below the screens each time it shows (`platform/wins.rs`). Windows gives it a new
 place for the next one, so there is nothing to undo, however Smooth ends. A banner with something to answer keeps its place, and so does one that no
 new notification explains.
+
+## Calendars
+
+A `Date` is always a Gregorian one, in the files, in what is typed and in every sum. Another calendar is only a way to show it, chosen under
+*Settings → General*: a second one for the small days below those of the month, or one by which months are laid out and days are named. Nothing of
+this comes from tables of our own. Windows has it all in its ICU (`platform/calendars.rs`), which is loaded when such a calendar is first needed and
+writes a day once: number, month, year, and the way a language puts them together. Where a month begins and ends follows from the numbers of its days
+(`calendars::month`), so every calendar of months can be laid out by the same few lines. The lunar ones of East Asia are written as at home, also in
+other languages, as Windows does it on its taskbar. Only the Vietnamese one is not in Windows, and is worked out from the moon and the sun
+(`core/calendars.rs`).
+
+A week begins with the day the region of Windows says, unless another one is chosen.
 
 ## Timers and events
 
@@ -542,7 +607,7 @@ In `%LOCALAPPDATA%\Smooth` (or the folder in `SMOOTH_HOME`):
 | | |
 |---|---|
 | `config.toml` | settings; read again when somebody else changes it; a wrong value falls back alone, an unreadable file is kept as `config.broken.toml` |
-| `todos.json`, `events.json`, `stash.json`, `screen.json` | your data |
+| `todos.json`, `events.json`, `stash.json`, `screen.json` | your data; `stash.json` is sealed |
 | `habits.json` | what was chosen in the search for which letters: the last 400, only apps, tools and pages of the settings |
 | `stash` | the pictures that were copied |
 | `taskbar.txt` | there only while the taskbar is hidden |

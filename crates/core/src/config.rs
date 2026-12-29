@@ -149,6 +149,18 @@ choice!(
 );
 choice!(MotionSpeed { Normal, Relaxed, Snappy });
 choice!(Clock { Auto, H24, H12 });
+choice!(
+    /// The day a week begins with. `Auto`: the one Windows has for the region.
+    Week { Auto, Monday, Saturday, Sunday }
+);
+choice!(
+    /// The calendars a day can be shown in. `Off` is only for the second one.
+    Calendar { Off, Gregorian, Persian, Islamic, Hebrew, Chinese, Vietnamese, Korean }
+);
+impl Calendar {
+    /// Those whose months can be the ones on show.
+    pub const MAIN: [Self; 4] = [Self::Gregorian, Self::Persian, Self::Islamic, Self::Hebrew];
+}
 choice!(Units { Celsius, Fahrenheit });
 choice!(
     /// How Start shows all apps: as tiles, or as a list under letters.
@@ -268,6 +280,7 @@ pub enum Tile {
     BatterySaver,
     Microphones,
     Cast,
+    Project,
     Accessibility,
 }
 
@@ -290,6 +303,7 @@ impl Tile {
         Tile::BatterySaver,
         Tile::Microphones,
         Tile::Cast,
+        Tile::Project,
         Tile::Accessibility,
     ];
     /// The wide ones come first, and also say how things stand.
@@ -409,7 +423,11 @@ pub struct General {
     /// Win+S opens our search, not that of Windows.
     pub search_key: bool,
     pub clock: Clock,
-    pub week_starts_monday: bool,
+    pub week: Week,
+    /// What months, days and years are counted by.
+    pub calendar: Calendar,
+    /// Another one, whose days stand below those of the month.
+    pub second_calendar: Calendar,
     pub welcomed: bool,
     /// Ask GitHub for new versions.
     pub updates: bool,
@@ -473,6 +491,8 @@ pub struct Bar {
     pub edge_glow: bool,
     /// A thin line stays at the edge while the bar is hidden.
     pub line: bool,
+    /// It comes out while a program wants the user.
+    pub on_alert: bool,
     /// Only while the bar never hides.
     pub reserve_space: bool,
     /// How far the bar is from the edge of the screen, in units of the interface.
@@ -533,6 +553,9 @@ pub struct Bar {
     pub tray_pins: Vec<String>,
     /// The others the way somebody has put them. New ones come last.
     pub tray_order: Vec<String>,
+    /// Apps that are brought back by their icon in the notification area while they have no window. Starting them again would
+    /// give a second one.
+    pub by_tray: Vec<String>,
     /// Those that nobody wants to see.
     pub tray_hidden: Vec<String>,
     /// An arrow next to the pinned ones opens the others, instead of the quick settings.
@@ -895,6 +918,8 @@ pub struct QuickCfg {
     pub all_screens: bool,
     /// Play the sound of Windows when the volume slider is let go.
     pub chime: bool,
+    /// What can be pulled out, while there is something.
+    pub drives: bool,
 }
 
 impl QuickCfg {
@@ -1002,6 +1027,8 @@ pub struct Alerts {
     /// So do files that were downloaded.
     pub downloads: bool,
     pub muted: Vec<String>,
+    /// Apps whose flashing means nothing. Their notifications still count.
+    pub no_flash: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -1073,7 +1100,9 @@ impl Default for General {
             clips_key: true,
             search_key: true,
             clock: Clock::Auto,
-            week_starts_monday: true,
+            week: Week::Auto,
+            calendar: Calendar::Gregorian,
+            second_calendar: Calendar::Off,
             welcomed: false,
             updates: true,
         }
@@ -1115,6 +1144,7 @@ impl Default for Bar {
             hide: Hide::Never,
             edge_glow: true,
             line: false,
+            on_alert: false,
             reserve_space: true,
             distance: 8.0,
             backing: Backing::Off,
@@ -1153,6 +1183,7 @@ impl Default for Bar {
             start_pins: None,
             tray_pins: vec![],
             tray_order: vec![],
+            by_tray: vec![],
             tray_hidden: vec![],
             tray_arrow: false,
         }
@@ -1161,7 +1192,13 @@ impl Default for Bar {
 impl Default for QuickCfg {
     fn default() -> Self {
         use Tile::*;
-        Self { tiles: vec![Network, Bluetooth, Sound, Power, Quiet, Focus, Theme, Screenshot, ColourPicker, NightLight, Cast, Accessibility], percent: false, all_screens: false, chime: false }
+        Self {
+            tiles: vec![Network, Bluetooth, Sound, Power, Quiet, Focus, Theme, Screenshot, ColourPicker, NightLight, Cast, Accessibility],
+            percent: false,
+            all_screens: false,
+            chime: false,
+            drives: true,
+        }
     }
 }
 impl Default for Status {
@@ -1258,6 +1295,7 @@ impl Default for Alerts {
             shots: true,
             downloads: false,
             muted: vec![],
+            no_flash: vec![],
         }
     }
 }
@@ -1352,6 +1390,10 @@ impl Config {
         if t.get("bar").is_some_and(|b| b.get("right").is_none()) && c.bar.order.last() == Some(&Island::ShowDesktop) {
             c.bar.put(Island::ShowDesktop, Some(Zone::Right));
         }
+        // Up to 0.6 a week began on Monday or on Sunday, whatever Windows said.
+        if let Some(monday) = t.get("general").filter(|g| g.get("week").is_none()).and_then(|g| g.get("week_starts_monday")?.as_bool()) {
+            c.general.week = if monday { Week::Monday } else { Week::Sunday };
+        }
         c.repair();
         c
     }
@@ -1367,6 +1409,9 @@ impl Config {
         // A language this version does not have, from a newer one or a typo, follows the system.
         if crate::i18n::find(&self.general.language).is_none() {
             self.general.language = crate::i18n::AUTO.into();
+        }
+        if !Calendar::MAIN.contains(&self.general.calendar) {
+            self.general.calendar = Calendar::Gregorian;
         }
         let size = &mut self.general.size;
         *size = if size.is_finite() { size.clamp(General::SIZE_MIN, General::SIZE_MAX).round() } else { 100.0 };
@@ -1559,6 +1604,18 @@ mod tests {
         assert_eq!(Config::changed(&toml::to_string_pretty(&c).unwrap()), Some(c));
     }
 
+    #[test]
+    fn a_week_begins_as_before() {
+        let week = |t: &str| Config::parse(t).general.week;
+        assert_eq!([week(""), week("[general]\nweek_starts_monday = true"), week("[general]\nweek_starts_monday = false")], [Week::Auto, Week::Monday, Week::Sunday]);
+        assert_eq!(week("[general]\nweek_starts_monday = true\nweek = \"saturday\""), Week::Saturday, "what was chosen since counts");
+    }
+    #[test]
+    fn not_every_calendar_can_be_the_main_one() {
+        let of = |main: &str| Config::parse(&format!("[general]\ncalendar = \"{main}\"\nsecond_calendar = \"chinese\"")).general;
+        let read = ["persian", "chinese", "off", "maya"].map(|c| (of(c).calendar, of(c).second_calendar));
+        assert_eq!(read, [Calendar::Persian, Calendar::Gregorian, Calendar::Gregorian, Calendar::Gregorian].map(|c| (c, Calendar::Chinese)));
+    }
     #[test]
     fn a_file_of_another_program_holds_no_settings() {
         for t in ["", "[package]\nname = \"smooth\"", "bar = 3", "[bar"] {

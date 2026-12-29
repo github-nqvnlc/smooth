@@ -1,7 +1,7 @@
 //! What typing in Start finds.
 use crate::state::*;
 use crate::ui::g;
-use smooth_core::i18n::tr;
+use smooth_core::i18n::{pair, tr};
 use smooth_core::removal::Remove;
 use smooth_core::{calc, quickadd, search};
 use smooth_platform::apps::App;
@@ -146,7 +146,7 @@ pub fn results(st: &State, query: &str) -> Vec<Hit> {
     let days = quickadd::sum(q, smooth_core::date::Date::of(st.now));
     if let Some(sum) = days {
         let (title, sub, copy) = match sum {
-            quickadd::Sum::Day(d) => (smooth_core::i18n::capital(&smooth_core::i18n::long_date(d)), d.key(), d.key()),
+            quickadd::Sum::Day(d) => (smooth_core::i18n::capital(&st.long_date(d)), d.key(), d.key()),
             quickadd::Sum::Days(n) => (smooth_core::i18n::plural(n, "day", "days"), q.to_string(), n.to_string()),
         };
         v.push(hit(&title, &sub, IconRef::Glyph(g::CALENDAR), tr("Result"), Act::Copy(copy), 1000));
@@ -160,7 +160,7 @@ pub fn results(st: &State, query: &str) -> Vec<Hit> {
     }
     if let Some((name, url)) = search::shortcut(q) {
         let said = words[1..].join(" ");
-        let title = format!("{name}: {said}");
+        let title = pair(name, &said);
         if name == "YouTube" {
             let mut h = hit(&title, "", IconRef::Glyph(g::PLAY), tr("Web"), Act::Tube(said), 950);
             h.more = vec![(g::GLOBE, tr("Open in the browser"), Act::Url(url))];
